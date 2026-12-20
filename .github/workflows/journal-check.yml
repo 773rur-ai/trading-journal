@@ -1,0 +1,40 @@
+name: Journal check
+
+on:
+  schedule:
+    - cron: '0 18 * * 0'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check journal files exist and have content
+        uses: actions/checkout@v4
+        with:
+          path: trading-journal
+      - name: Verify required files
+        run: |
+          cd trading-journal
+          for f in README.md JOURNAL.md REVIEW.md; do
+            if [ ! -s "$f" ]; then
+              echo "::error file=$f is missing or empty"
+              exit 1
+            fi
+            echo "OK $f ($(wc -l < "$f") lines)"
+          done
+      - name: Verify journal table has no empty rows
+        run: |
+          cd trading-journal
+          rows=$(grep -c '^| [0-9]' JOURNAL.md || true)
+          echo "Journal rows: $rows"
+          if [ "$rows" -lt 1 ]; then
+            echo "::error no trade rows in JOURNAL.md"
+            exit 1
+          fi
+      - name: Summary
+        run: |
+          cd trading-journal
+          echo "### Weekly journal check"
+          echo "- closed trades recorded: $(grep -c '^| [0-9]' JOURNAL.md)"
+          echo "- issues open for template deviations: see repository issues tab"
